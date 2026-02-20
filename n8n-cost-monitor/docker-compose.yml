@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n-cost
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - DB_SQLITE_VACUUM_ON_STARTUP=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=30
+      - EXECUTIONS_DATA_PRUNE_MAX_COUNT=30
+    volumes:
+      - n8n_cost_data:/home/node/.n8n
+    networks:
+      - cost-network
+
+  cost-api:
+    image: python:3.11-slim
+    container_name: cost-api
+    restart: unless-stopped
+    ports:
+      - "5050:5000"
+    working_dir: /app
+    environment:
+      - AWS_ACCESS_KEY_ID=YOUR_AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY=YOUR_AWS_SECRET_ACCESS_KEY
+      - AWS_DEFAULT_REGION=us-west-2
+    volumes:
+      - ./cost-api.py:/app/cost-api.py:ro
+    command: >
+      sh -c "pip install flask boto3 && python cost-api.py"
+    networks:
+      - cost-network
+
+volumes:
+  n8n_cost_data:
+    driver: local
+
+networks:
+  cost-network:
+    driver: bridge

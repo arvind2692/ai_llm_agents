@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WeTechZone AI Playground</title>
+<!-- Google Fonts: Modern font for the UI -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!-- Marked.js: Converts Markdown to HTML (for bold, code blocks, lists in AI responses) -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+/* ============================================================================
+   CSS STYLES - Dark theme with purple accent
+   ============================================================================ */
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* Color variables (easy to change theme) */
+:root{
+    --bg:#090910;--surface:#111119;--surface2:#1b1b28;--surface3:#242436;
+    --border:#2a2a40;--text:#eeeef5;--text2:#9494b0;--text3:#62627a;
+    --accent:#7c6cf0;--accent2:#a594fd;--accentGlow:rgba(124,108,240,0.12);
+    --green:#34d399;--orange:#ff9900;
+}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);height:100vh;display:flex;overflow:hidden}
+
+/* SIDEBAR: Model selection panel on the left */
+.sidebar{width:300px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+.sidebar-header{padding:28px 24px 20px;border-bottom:1px solid var(--border)}
+.sidebar-header h1{font-size:20px;font-weight:800;letter-spacing:-0.5px}
+.sidebar-header h1 span{background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.sidebar-header p{font-size:12px;color:var(--text2);margin-top:6px;display:flex;align-items:center;gap:6px}
+.sidebar-header .dot{width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block}
+
+.model-list{flex:1;overflow-y:auto;padding:16px}
+.provider-label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--text3);padding:12px 10px 6px;font-weight:600}
+
+/* Model cards: clickable boxes for each AI model */
+.model-card{padding:12px 14px;border-radius:12px;cursor:pointer;transition:all .15s;border:1.5px solid transparent;margin-bottom:4px;display:flex;align-items:center;gap:12px}
+.model-card:hover{background:var(--surface2);border-color:var(--border)}
+.model-card.active{background:var(--accentGlow);border-color:var(--accent)}  /* Highlight selected model */
+.model-card .dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;border:2px solid}
+.model-card .info{flex:1;min-width:0}
+.model-card .name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.model-card .desc{font-size:10px;color:var(--text2);margin-top:1px}
+.model-card .badge{font-size:9px;padding:3px 8px;border-radius:20px;background:var(--surface3);color:var(--text2);font-weight:600;flex-shrink:0;white-space:nowrap}
+.model-card.active .badge{background:rgba(124,108,240,0.2);color:var(--accent2)}
+
+.sidebar-footer{padding:16px 24px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);line-height:1.6}
+
+/* MAIN AREA: Chat messages and input */
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+
+/* Top bar: Shows current model and action buttons */
+.topbar{padding:16px 32px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:var(--surface)}
+.topbar-left{display:flex;align-items:center;gap:10px}
+.topbar-left .live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse2 2s infinite}
+@keyframes pulse2{0%,100%{opacity:1}50%{opacity:.4}}
+.topbar-left h2{font-size:15px;font-weight:600}
+.topbar-left h2 span{color:var(--accent2)}
+.topbar-btns{display:flex;gap:8px}
+.topbar-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text2);padding:8px 16px;border-radius:10px;font-size:12px;cursor:pointer;font-family:inherit;font-weight:500;transition:all .2s}
+.topbar-btn:hover{border-color:var(--accent);color:var(--text)}
+.topbar-btn.red:hover{border-color:#ef4444;color:#ef4444}
+
+/* CHAT AREA: Where messages appear */
+.chat{flex:1;overflow-y:auto;padding:32px 0;scroll-behavior:smooth}
+.chat-inner{max-width:860px;margin:0 auto;padding:0 32px}
+
+/* Welcome screen (shows before first message) */
+.welcome{text-align:center;padding:100px 20px 60px}
+.welcome-icon{font-size:52px;margin-bottom:20px}
+.welcome h2{font-size:28px;font-weight:800;letter-spacing:-0.5px;margin-bottom:10px}
+.welcome h2 span{background:linear-gradient(135deg,var(--accent),var(--accent2),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.welcome p{color:var(--text2);font-size:15px;max-width:520px;margin:0 auto 36px;line-height:1.7}
+.examples{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:600px;margin:0 auto}
+.example{background:var(--surface2);border:1px solid var(--border);padding:14px 16px;border-radius:14px;font-size:12px;cursor:pointer;transition:all .2s;color:var(--text2);text-align:left;line-height:1.4}
+.example:hover{border-color:var(--accent);color:var(--text);background:var(--accentGlow);transform:translateY(-2px)}
+.example strong{color:var(--text);display:block;margin-bottom:3px;font-size:13px}
+
+/* MESSAGE STYLING */
+.msg{margin-bottom:32px;animation:fadeUp .35s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+.msg-header{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.msg-avatar{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700}
+.msg.user .msg-avatar{background:var(--accent);color:#fff}
+.msg.ai .msg-avatar{background:var(--surface3);color:var(--accent2)}
+.msg-sender{font-size:13px;font-weight:600}
+.msg.user .msg-sender{color:var(--accent2)}
+.msg.ai .msg-sender{color:var(--text2)}
+
+.msg-body{padding:0 0 0 38px}
+.msg.user .msg-body{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:14px 18px;margin-left:38px;font-size:14px;line-height:1.7;color:var(--text)}
+
+/* AI message styling with Markdown support */
+.msg.ai .msg-body{font-size:14.5px;line-height:1.8;color:var(--text)}
+.msg.ai .msg-body h1,.msg.ai .msg-body h2,.msg.ai .msg-body h3{margin:20px 0 10px;font-weight:700;color:var(--text)}
+.msg.ai .msg-body h1{font-size:20px}.msg.ai .msg-body h2{font-size:17px}.msg.ai .msg-body h3{font-size:15px}
+.msg.ai .msg-body p{margin-bottom:12px}
+.msg.ai .msg-body ul,.msg.ai .msg-body ol{margin:8px 0 12px 20px}
+.msg.ai .msg-body li{margin-bottom:6px}
+.msg.ai .msg-body strong{color:#fff;font-weight:600}
+.msg.ai .msg-body code{background:var(--surface3);padding:2px 7px;border-radius:5px;font-size:12.5px;font-family:'SF Mono',Consolas,monospace}
+.msg.ai .msg-body pre{background:#0c0c16;border:1px solid var(--border);padding:16px;border-radius:12px;overflow-x:auto;margin:12px 0;font-size:12.5px;line-height:1.6}
+.msg.ai .msg-body pre code{background:none;padding:0;font-size:12.5px}
+.msg.ai .msg-body table{border-collapse:collapse;margin:12px 0;width:100%}
+.msg.ai .msg-body th,.msg.ai .msg-body td{border:1px solid var(--border);padding:8px 12px;text-align:left;font-size:13px}
+.msg.ai .msg-body th{background:var(--surface2);font-weight:600}
+.msg.ai .msg-body blockquote{border-left:3px solid var(--accent);padding:8px 16px;margin:12px 0;color:var(--text2);background:var(--surface2);border-radius:0 8px 8px 0}
+
+.msg-meta{font-size:11px;color:var(--text3);margin-top:8px;padding-left:38px}
+
+/* Typing indicator (3 bouncing dots while AI is thinking) */
+.typing{display:flex;gap:5px;padding:6px 0}
+.typing span{width:7px;height:7px;background:var(--accent2);border-radius:50%;animation:bounce 1.4s infinite both}
+.typing span:nth-child(2){animation-delay:.2s}
+.typing span:nth-child(3){animation-delay:.4s}
+@keyframes bounce{0%,80%,100%{opacity:.3;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+
+/* INPUT AREA: Text box and send button */
+.input-area{padding:20px 32px 24px;border-top:1px solid var(--border);background:var(--surface)}
+.input-box{max-width:860px;margin:0 auto;display:flex;gap:12px;align-items:flex-end}
+.input-box textarea{flex:1;background:var(--surface2);border:1.5px solid var(--border);border-radius:16px;padding:16px 20px;color:var(--text);font-size:14px;font-family:inherit;resize:none;outline:none;min-height:54px;max-height:180px;line-height:1.5;transition:border-color .2s}
+.input-box textarea:focus{border-color:var(--accent)}
+.input-box textarea::placeholder{color:var(--text3)}
+
+.send-btn{width:54px;height:54px;border-radius:16px;border:none;background:linear-gradient(135deg,#6c5ce7,#8b5cf6);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.send-btn:hover{transform:scale(1.05);box-shadow:0 6px 24px rgba(108,92,231,0.4)}
+.send-btn:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
+.send-btn svg{width:22px;height:22px;fill:#fff}
+
+.status{text-align:center;padding:8px;font-size:11px;color:var(--text3);letter-spacing:.3px}
+</style>
+</head>
+<body>
+
+<!-- ============================================================================
+     HTML STRUCTURE
+     ============================================================================ -->
+
+<!-- SIDEBAR: Model selection panel -->
+<div class="sidebar">
+    <div class="sidebar-header">
+        <h1>WeTechZone <span>AI</span></h1>
+        <p><span class="dot"></span> Powered by Amazon Bedrock</p>
+    </div>
+    <!-- Model list will be populated by JavaScript (line 201-220) -->
+    <div class="model-list" id="modelList"></div>
+    <div class="sidebar-footer">
+        9 models &middot; 6 providers &middot; 1 API<br>
+        Built by WeTechZone for DevOps students
+    </div>
+</div>
+
+<!-- MAIN AREA: Chat messages and input -->
+<div class="main">
+    <!-- Top bar: Shows current model and action buttons -->
+    <div class="topbar">
+        <div class="topbar-left">
+            <div class="live-dot"></div>
+            <h2>Chatting with <span id="currentModel">Nova Micro</span></h2>
+        </div>
+        <div class="topbar-btns">
+            <button class="topbar-btn" onclick="exportChat()">Export Chat</button>
+            <button class="topbar-btn red" onclick="clearChat()">New Chat</button>
+        </div>
+    </div>
+
+    <!-- Chat area: Where messages appear -->
+    <div class="chat" id="chat">
+        <div class="chat-inner" id="chatInner">
+            <!-- Welcome screen (removed after first message) -->
+            <div class="welcome" id="welcome">
+                <div class="welcome-icon">&#x1F680;</div>
+                <h2>Welcome to <span>AI Playground</span></h2>
+                <p>Chat with 9 AI models from Amazon, Anthropic, OpenAI, DeepSeek, Meta and Mistral — all through a single AWS Bedrock API.</p>
+                <!-- Example prompts (clickable) -->
+                <div class="examples">
+                    <div class="example" onclick="ask('Explain Kubernetes to a 10 year old in simple terms')">
+                        <strong>Explain Kubernetes</strong>Like I'm 10 years old
+                    </div>
+                    <div class="example" onclick="ask('Compare Docker vs Podman vs containerd in a detailed table')">
+                        <strong>Docker vs Podman</strong>Detailed comparison table
+                    </div>
+                    <div class="example" onclick="ask('Write a complete Terraform module for launching an EC2 instance with security group')">
+                        <strong>Terraform EC2</strong>Full module with security group
+                    </div>
+                    <div class="example" onclick="ask('Explain CI/CD pipeline using GitHub Actions with a real-world example')">
+                        <strong>CI/CD Pipeline</strong>GitHub Actions example
+                    </div>
+                    <div class="example" onclick="ask('What are the differences between SQS, SNS, and EventBridge? When to use each?')">
+                        <strong>SQS vs SNS vs EventBridge</strong>When to use each
+                    </div>
+                    <div class="example" onclick="ask('Write a Python script that monitors CPU and memory usage and sends alerts via SNS')">
+                        <strong>Monitoring Script</strong>CPU + Memory + SNS alerts
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Input area: Text box and send button -->
+    <div class="input-area">
+        <div class="input-box">
+            <!-- Textarea: auto-expands as user types, Enter to send, Shift+Enter for new line -->
+            <textarea id="input" rows="1" placeholder="Ask anything about DevOps, Cloud, or AI..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+            <button class="send-btn" id="sendBtn" onclick="send()">
+                <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            </button>
+        </div>
+        <div class="status" id="status">Select a model and start chatting</div>
+    </div>
+</div>
+
+<script>
+/* ============================================================================
+   JAVASCRIPT - Handles UI interactions and API calls
+   ============================================================================ */
+
+// STEP 1: Initialize variables
+const models = {{ models | tojson }};  // Model list from Flask (injected from app.py)
+let activeModel = models[0];  // Default to first model (Nova Micro)
+let history = [];  // Conversation history (stored in browser, not server)
+let busy = false;  // Prevent sending multiple messages at once
+
+// Shortcuts for DOM elements
+const $ = id => document.getElementById(id);
+const chatEl = $('chat'), inner = $('chatInner'), input = $('input');
+const sendBtn = $('sendBtn'), statusEl = $('status'), currentModelEl = $('currentModel');
+
+
+// STEP 2: Render model list in sidebar
+function renderModels() {
+    // Group models by provider (Amazon, Anthropic, etc.)
+    const providers = {};
+    models.forEach(m => {
+        if (!providers[m.provider]) providers[m.provider] = [];
+        providers[m.provider].push(m);
+    });
+    
+    // Build HTML for each provider section
+    let html = '';
+    for (const [prov, list] of Object.entries(providers)) {
+        html += `<div class="provider-label">${prov}</div>`;
+        list.forEach(m => {
+            const cls = m.id === activeModel.id ? 'active' : '';  // Highlight selected model
+            html += `<div class="model-card ${cls}" onclick="selectModel('${m.id}')">
+                <div class="dot" style="border-color:${m.color};${cls ? 'background:'+m.color : ''}"></div>
+                <div class="info"><div class="name">${m.name}</div></div>
+                <div class="badge">${m.tag}</div>
+            </div>`;
+        });
+    }
+    $('modelList').innerHTML = html;
+}
+
+
+// STEP 3: Switch to a different AI model
+function selectModel(id) {
+    activeModel = models.find(m => m.id === id);  // Find model by ID
+    currentModelEl.textContent = activeModel.name;  // Update top bar
+    renderModels();  // Re-render sidebar to highlight new selection
+    statusEl.textContent = `Using ${activeModel.name} by ${activeModel.provider}`;
+}
+
+
+// Helper: Fill input box with example prompt
+function ask(text) { input.value = text; send(); }
+
+
+// Helper: Convert Markdown to HTML (for AI responses with bold, code, lists)
+function renderMd(text) {
+    try { return marked.parse(text); } catch(e) { return text.replace(/\n/g, '<br>'); }
+}
+
+
+// STEP 4: Send message to AI (main function)
+async function send() {
+    const msg = input.value.trim();
+    if (!msg || busy) return;  // Don't send if empty or already processing
+    
+    busy = true;  // Lock to prevent double-sending
+    sendBtn.disabled = true;  // Disable send button
+    input.value = '';  // Clear input box
+    input.style.height = 'auto';  // Reset textarea height
+
+    // Remove welcome screen after first message
+    const w = $('welcome'); if (w) w.remove();
+
+    // Display user message
+    const userDiv = document.createElement('div');
+    userDiv.className = 'msg user';
+    userDiv.innerHTML = `<div class="msg-header"><div class="msg-avatar">You</div><div class="msg-sender">You</div></div><div class="msg-body">${escHtml(msg)}</div>`;
+    inner.appendChild(userDiv);
+
+    // Add to history (stored in browser)
+    history.push({role: 'user', content: msg});
+
+    // Create AI message shell with typing indicator
+    const aiDiv = document.createElement('div');
+    aiDiv.className = 'msg ai';
+    aiDiv.innerHTML = `<div class="msg-header"><div class="msg-avatar">AI</div><div class="msg-sender">${activeModel.name}</div></div><div class="msg-body"><div class="typing"><span></span><span></span><span></span></div></div><div class="msg-meta"></div>`;
+    inner.appendChild(aiDiv);
+    chatEl.scrollTop = chatEl.scrollHeight;  // Auto-scroll to bottom
+
+    const bubble = aiDiv.querySelector('.msg-body');
+    const metaEl = aiDiv.querySelector('.msg-meta');
+    statusEl.textContent = `${activeModel.name} is thinking...`;
+
+    let full = '';  // Accumulate full response
+    
+    try {
+        // Send HTTP POST request to Flask server
+        const resp = await fetch('/api/chat', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({model: activeModel.id, history})  // Send model + history
+        });
+        
+        // Read streaming response (Server-Sent Events / SSE)
+        const reader = resp.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+
+        // Loop: read chunks as they arrive
+        while (true) {
+            const {done, value} = await reader.read();
+            if (done) break;  // Stream finished
+            
+            buf += dec.decode(value, {stream: true});  // Decode binary to text
+            const lines = buf.split('\n'); buf = lines.pop();  // Split by newline
+            
+            // Process each line (SSE format: "data: {...}")
+            for (const line of lines) {
+                if (!line.startsWith('data: ')) continue;
+                try {
+                    const d = JSON.parse(line.slice(6));  // Parse JSON after "data: "
+                    
+                    // Case 1: Text chunk from AI
+                    if (d.t) {
+                        full += d.t;  // Accumulate text
+                        bubble.innerHTML = renderMd(full);  // Render as Markdown
+                        chatEl.scrollTop = chatEl.scrollHeight;  // Auto-scroll
+                    }
+                    // Case 2: Stream finished (metadata with token usage)
+                    else if (d.done) {
+                        metaEl.textContent = `${activeModel.name} (${activeModel.provider})  ·  ${d.in} input / ${d.out} output tokens`;
+                        statusEl.textContent = `${activeModel.name} — ${d.in} in, ${d.out} out tokens`;
+                    }
+                    // Case 3: Error from server
+                    else if (d.error) {
+                        bubble.innerHTML = `<p style="color:#ef4444">Error: ${escHtml(d.error)}</p>`;
+                        statusEl.textContent = 'Error occurred';
+                    }
+                } catch(e) {}  // Ignore malformed JSON
+            }
+        }
+        
+        // Save AI response to history
+        if (full) history.push({role: 'assistant', content: full});
+        
+    } catch(e) {
+        // Network error (server down, no internet, etc.)
+        bubble.innerHTML = `<p style="color:#ef4444">Connection error: ${escHtml(e.message)}</p>`;
+        statusEl.textContent = 'Connection error';
+    }
+
+    // Unlock UI
+    busy = false;
+    sendBtn.disabled = false;
+    input.focus();
+}
+
+
+// Helper: Escape HTML to prevent XSS attacks
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+
+// STEP 5: Clear chat (reset conversation)
+function clearChat() {
+    history = [];  // Erase history
+    // Restore welcome screen
+    inner.innerHTML = `<div class="welcome" id="welcome">
+        <div class="welcome-icon">&#x1F680;</div>
+        <h2>Welcome to <span style="background:linear-gradient(135deg,var(--accent),var(--accent2),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent">AI Playground</span></h2>
+        <p>Choose a model from the sidebar and start chatting.</p>
+        <div class="examples">
+            <div class="example" onclick="ask('Explain Kubernetes to a 10 year old')"><strong>Explain Kubernetes</strong>Simply</div>
+            <div class="example" onclick="ask('Compare Docker vs Podman in a table')"><strong>Docker vs Podman</strong>Table</div>
+            <div class="example" onclick="ask('Write a Terraform module for EC2')"><strong>Terraform EC2</strong>Module</div>
+        </div></div>`;
+    statusEl.textContent = 'New chat started';
+}
+
+
+// STEP 6: Export chat to text file
+function exportChat() {
+    if (!history.length) return;  // Nothing to export
+    
+    // Build text file content
+    let text = `Chat Export — ${activeModel.name}\nDate: ${new Date().toLocaleString()}\n${'='.repeat(60)}\n\n`;
+    history.forEach(m => { text += `${m.role === 'user' ? 'You' : activeModel.name}:\n${m.content}\n\n---\n\n`; });
+    
+    // Create download link and trigger download
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain'}));
+    a.download = `chat-${Date.now()}.txt`;
+    a.click();
+}
+
+
+// STEP 7: Auto-resize textarea as user types
+input.addEventListener('input', () => {
+    input.style.height = 'auto';  // Reset height
+    input.style.height = Math.min(input.scrollHeight, 180) + 'px';  // Expand up to 180px
+});
+
+
+// STEP 8: Initialize on page load
+renderModels();  // Populate sidebar with models
+input.focus();  // Focus input box (ready to type)
+</script>
+</html>

@@ -1,0 +1,14 @@
+services:
+  bedrock-chat:
+    image: python:3.11-slim
+    container_name: bedrock-chat
+    restart: unless-stopped
+    ports:
+      - "5080:5000"
+    env_file:
+      - .env
+    volumes:
+      - ./app.py:/app/app.py:ro
+      - ./templates:/app/templates:ro
+    working_dir: /app
+    command: sh -c "pip install flask boto3 && python app.py"

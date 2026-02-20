@@ -1,0 +1,233 @@
+{
+  "name": "Server Health Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "url": "http://docker-proxy:2375/containers/json?all=true",
+        "options": {}
+      },
+      "name": "Get All Containers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "condition1",
+              "leftValue": "={{ $json.State }}",
+              "rightValue": "exited",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "condition2",
+              "leftValue": "={{ $json.Names[0] }}",
+              "rightValue": "n8n",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            },
+            {
+              "id": "condition3",
+              "leftValue": "={{ $json.Names[0] }}",
+              "rightValue": "docker-proxy",
+              "operator": {
+                "type": "string",
+                "operation": "notContains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "Is Down",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "url": "=http://docker-proxy:2375/containers/{{ $json.Id }}/logs?stdout=true&stderr=true&tail=50",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "name": "Get Logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [660, -100]
+    },
+    {
+      "parameters": {
+        "url": "https://your-company.atlassian.net/wiki/rest/api/content/YOUR_PAGE_ID?expand=body.storage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "name": "Get Confluence Runbook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [880, -100]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-3.5-turbo",
+          "mode": "list",
+          "cachedResultName": "GPT-3.5-TURBO"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a DevOps agent. A container has gone down. Read the company runbook carefully and follow its instructions.\n\n=== COMPANY RUNBOOK (from Confluence) ===\n{{ $json.body.storage.value }}\n\n=== CONTAINER NAME ===\n{{ $node[\"Is Down\"].json.Names[0] }}\n\n=== CONTAINER STATUS ===\nStatus: {{ $node[\"Is Down\"].json.Status }}\nState: {{ $node[\"Is Down\"].json.State }}\n\n=== CONTAINER LOGS ===\n{{ $node[\"Get Logs\"].json.data }}\n\nIMPORTANT: For exit code 137, carefully check the status message. If it does NOT mention OOM or out of memory, the container was externally force-stopped (docker stop/kill), NOT a memory issue. The runbook explains this in detail.\n\nProvide:\n1. Root cause - be PRECISE using the runbook reference. Do not assume OOM for exit 137 unless status confirms it.\n2. Action: restart or start (from runbook)\n3. Prevention recommendation\n\nKeep it brief, 3-5 lines."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "AI Analyze",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [1100, -100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://docker-proxy:2375/containers/{{ $node[\"Is Down\"].json.Names[0].replace(\"/\", \"\") }}/restart",
+        "options": {}
+      },
+      "name": "Restart Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, -100]
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-email@gmail.com",
+        "toEmail": "recipient@example.com",
+        "subject": "=Server Alert: {{ $node[\"Is Down\"].json.Names[0].replace(\"/\", \"\") }} DOWN - Auto-Fixed",
+        "emailType": "text",
+        "message": "=Server Incident Report\n\nContainer: {{ $node[\"Is Down\"].json.Names[0].replace(\"/\", \"\") }}\nPrevious Status: {{ $node[\"Is Down\"].json.Status }}\nAction: AUTO-FIXED\n\nAI Analysis (from Confluence Runbook):\n{{ $node[\"AI Analyze\"].json.message.content }}\n\nTime: {{ $now }}\n\nSource: Confluence Runbook (Page ID: 20152321)"
+      },
+      "name": "Send Alert Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1540, -100]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get All Containers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get All Containers": {
+      "main": [
+        [
+          {
+            "node": "Is Down",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Down": {
+      "main": [
+        [
+          {
+            "node": "Get Logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Logs": {
+      "main": [
+        [
+          {
+            "node": "Get Confluence Runbook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Confluence Runbook": {
+      "main": [
+        [
+          {
+            "node": "AI Analyze",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Analyze": {
+      "main": [
+        [
+          {
+            "node": "Restart Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restart Container": {
+      "main": [
+        [
+          {
+            "node": "Send Alert Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

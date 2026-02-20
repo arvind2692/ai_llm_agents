@@ -1,0 +1,144 @@
+openapi: 3.0.0
+info:
+  title: AWS Cost Guardian
+  version: 1.0.0
+  description: AWS infrastructure monitoring and cost optimization tools
+paths:
+  /health-check:
+    get:
+      description: Check EC2 instance health status
+      operationId: healthCheck
+      responses:
+        200:
+          description: EC2 health status
+          content:
+            application/json:
+              schema:
+                type: object
+  /start-instance:
+    post:
+      description: Start a stopped EC2 instance by ID
+      operationId: startInstance
+      parameters:
+        - name: instance_id
+          in: query
+          required: true
+          description: The EC2 instance ID to start (e.g. i-0abc123)
+          schema:
+            type: string
+      responses:
+        200:
+          description: Instance start result
+          content:
+            application/json:
+              schema:
+                type: object
+  /find-waste:
+    get:
+      description: Find unused EBS volumes wasting money
+      operationId: findWaste
+      responses:
+        200:
+          description: Unused volumes with cost analysis
+          content:
+            application/json:
+              schema:
+                type: object
+  /cost-advisor:
+    get:
+      description: Analyze AWS spending for last 7 days
+      operationId: costAdvisor
+      responses:
+        200:
+          description: Cost breakdown with recommendations
+          content:
+            application/json:
+              schema:
+                type: object
+  /s3/list:
+    get:
+      description: List all S3 buckets and check if empty
+      operationId: listS3Buckets
+      responses:
+        200:
+          description: S3 bucket list
+          content:
+            application/json:
+              schema:
+                type: object
+  /s3/delete:
+    post:
+      description: Delete an S3 bucket completely
+      operationId: deleteS3Bucket
+      parameters:
+        - name: bucket_name
+          in: query
+          required: true
+          description: The S3 bucket name to delete
+          schema:
+            type: string
+      responses:
+        200:
+          description: Bucket deletion result
+          content:
+            application/json:
+              schema:
+                type: object
+  /security/check:
+    get:
+      description: Audit security groups for risky rules open to internet
+      operationId: securityAudit
+      responses:
+        200:
+          description: Risky security group rules
+          content:
+            application/json:
+              schema:
+                type: object
+  /delete-volume:
+    post:
+      description: Delete an unused EBS volume to save money
+      operationId: deleteVolume
+      parameters:
+        - name: volume_id
+          in: query
+          required: true
+          description: The EBS volume ID to delete (e.g. vol-0abc123)
+          schema:
+            type: string
+      responses:
+        200:
+          description: Volume deletion result
+          content:
+            application/json:
+              schema:
+                type: object
+  /vpc/list:
+    get:
+      description: List all VPCs with their network details
+      operationId: listVpcs
+      responses:
+        200:
+          description: VPC list with network details
+          content:
+            application/json:
+              schema:
+                type: object
+  /vpc/create:
+    post:
+      description: Create a full VPC with subnets and internet gateway
+      operationId: createVpc
+      parameters:
+        - name: vpc_name
+          in: query
+          required: true
+          description: Name for the new VPC
+          schema:
+            type: string
+      responses:
+        200:
+          description: Created VPC details
+          content:
+            application/json:
+              schema:
+                type: object

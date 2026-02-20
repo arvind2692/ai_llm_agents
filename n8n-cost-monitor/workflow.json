@@ -1,0 +1,104 @@
+{
+  "name": "AWS Cost Analyzer",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "name": "Daily 9AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "url": "http://cost-api:5000/api/costs?days=7",
+        "options": {}
+      },
+      "name": "Get AWS Costs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-3.5-turbo",
+          "mode": "list",
+          "cachedResultName": "GPT-3.5-TURBO"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=You are a senior AWS Cloud Financial Analyst. Analyze the following AWS account data and write a complete cost and resource optimization report email.\n\nAWS Cost Data (Last {{ $json.period.days }} days):\n- Period: {{ $json.period.start }} to {{ $json.period.end }}\n- Total Cost: ${{ $json.total_cost }} USD\n\nTop Services by Cost:\n{{ $json.top_services.map(s => '- ' + s.service + ': $' + s.cost).join('\\n') }}\n\nEC2 Instance Utilization:\n- Total Running Instances: {{ $json.instances.total_running }}\n- Under-Utilized Instances (CPU < 10%): {{ $json.instances.underutilized_count }}\n{{ $json.instances.underutilized_instances ? $json.instances.underutilized_instances.map(i => '  - ' + i.instance_id + ' (' + i.type + ') - Avg CPU: ' + i.avg_cpu + '%').join('\\n') : 'None' }}\n\nUnused EBS Volumes (not attached to any instance):\n- Unused Volume Count: {{ $json.volumes.unused_count }}\n- Total Wasted Storage: {{ $json.volumes.total_wasted_gb }} GB\n{{ $json.volumes.unused_volumes ? $json.volumes.unused_volumes.map(v => '  - ' + v.volume_id + ' (' + v.size_gb + ' GB, ' + v.type + ')').join('\\n') : 'None' }}\n\nS3 Objects Older Than 30 Days:\n- Total Old Objects: {{ $json.s3_old_objects.total_old_objects }}\n- Buckets with Old Data: {{ $json.s3_old_objects.total_buckets_with_old_data }}\n{{ $json.s3_old_objects.buckets ? $json.s3_old_objects.buckets.map(b => '  - ' + b.bucket + ': ' + b.old_objects_count + ' old objects').join('\\n') : 'None' }}\n\nWrite a professional cost and optimization report email with:\n\n1. COST SUMMARY - total spend, period, daily average, monthly projection\n2. TOP SPENDING SERVICES - list with actual dollar amounts\n3. RESOURCE WASTE ALERT:\n   a. Under-utilized EC2 instances with their IDs and CPU usage\n   b. Unused EBS volumes with their IDs and sizes\n   c. S3 buckets with old objects count\n4. COST OPTIMIZATION RECOMMENDATIONS - specific actions with estimated savings:\n   - Which instances to downsize or stop\n   - Which volumes to delete\n   - Which S3 buckets need lifecycle policies\n   - Any other cost-saving suggestions\n5. RISK LEVEL - Low/Medium/High based on waste found\n\nUse the ACTUAL numbers from the data above. Be specific with instance IDs, volume IDs, and bucket names.\nWrite ONLY the email body. No extra commentary."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "AI Cost Analysis",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-email@gmail.com",
+        "toEmail": "recipient@example.com",
+        "subject": "=AWS Cost Report: ${{ $node[\"Get AWS Costs\"].json.total_cost }} spent | {{ $node[\"Get AWS Costs\"].json.instances.underutilized_count }} idle instances | {{ $node[\"Get AWS Costs\"].json.volumes.unused_count }} unused volumes",
+        "emailType": "text",
+        "message": "={{ $node[\"AI Cost Analysis\"].json.message.content }}"
+      },
+      "name": "Send Cost Report",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [660, 0]
+    }
+  ],
+  "connections": {
+    "Daily 9AM Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get AWS Costs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get AWS Costs": {
+      "main": [
+        [
+          {
+            "node": "AI Cost Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Cost Analysis": {
+      "main": [
+        [
+          {
+            "node": "Send Cost Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

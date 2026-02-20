@@ -1,0 +1,91 @@
+version: '3.8'
+
+services:
+  # n8n workflow automation
+  n8n:
+    image: docker.n8n.io/n8nio/n8n
+    container_name: n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - DB_SQLITE_VACUUM_ON_STARTUP=true
+      - N8N_DIAGNOSTICS_ENABLED=false
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks:
+      - n8n-network
+
+  # Docker API proxy - exposes Docker socket as HTTP API
+  docker-proxy:
+    image: alpine/socat
+    container_name: docker-proxy
+    restart: unless-stopped
+    command: tcp-listen:2375,fork,reuseaddr unix-connect:/var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - n8n-network
+
+  # Application servers to monitor
+  test-server-1:
+    image: python:3.11-slim
+    container_name: test-server-1
+    restart: "no"
+    ports:
+      - "5001:5001"
+    working_dir: /app
+    environment:
+      - SERVER_NAME=test-server-1
+      - PORT=5001
+    volumes:
+      - ./test-app.py:/app/test-app.py:ro
+    command: >
+      sh -c "pip install flask && python test-app.py"
+    networks:
+      - n8n-network
+
+  test-server-2:
+    image: python:3.11-slim
+    container_name: test-server-2
+    restart: "no"
+    ports:
+      - "5002:5002"
+    working_dir: /app
+    environment:
+      - SERVER_NAME=test-server-2
+      - PORT=5002
+    volumes:
+      - ./test-app.py:/app/test-app.py:ro
+    command: >
+      sh -c "pip install flask && python test-app.py"
+    networks:
+      - n8n-network
+
+  test-server-3:
+    image: python:3.11-slim
+    container_name: test-server-3
+    restart: "no"
+    ports:
+      - "5003:5003"
+    working_dir: /app
+    environment:
+      - SERVER_NAME=test-server-3
+      - PORT=5003
+    volumes:
+      - ./test-app.py:/app/test-app.py:ro
+    command: >
+      sh -c "pip install flask && python test-app.py"
+    networks:
+      - n8n-network
+
+volumes:
+  n8n_data:
+    driver: local
+
+networks:
+  n8n-network:
+    driver: bridge
