@@ -1,0 +1,10 @@
+atlassian-python-api
+beautifulsoup4
+lxml
+langchain-openai
+langchain-huggingface
+langchain-text-splitters
+langchain-chroma
+sentence-transformers #embedding 
+chromadb
+python-dotenv

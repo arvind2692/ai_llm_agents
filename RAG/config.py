@@ -1,0 +1,10 @@
+CONFLUENCE_URL = "https://wetechexample.atlassian.net/wiki"
+CONFLUENCE_USERNAME = "management@wetechzone.com"
+CONFLUENCE_API_TOKEN = "ATATT3xFfGFCdon0rsLb96fhsUPPvNNRLc2BYMiPqjTDNQNrIexvfZ1ebkxv9mwe5eZx49ymfWo=7FA29F22"
+
+OPENAI_API_KEY = "sk-prhLFNP1o5GDQpJDwO5ewrP4rOE_qGG9-5lPDi-dxZsP_zKeUa53GfHXQA"
+
+PAGE_ID = "720897"
+
+CONFLUENCE_SPACE_KEY = None
+CONFLUENCE_LABEL = None

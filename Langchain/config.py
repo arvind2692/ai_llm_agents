@@ -1,0 +1,2 @@
+OPENAI_API_KEY = "sk-projF0uVF4_zKeUa53GfHXQA"
+DEFAULT_MODEL_OPENAI = "gpt-4o-mini"

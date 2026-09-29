@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍕 Pizza Delivery Time Predictor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #FF6B6B 0%, #FFE66D 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .pizza-icon {
+            font-size: 60px;
+            margin-bottom: 10px;
+        }
+        h1 {
+            color: #FF6B6B;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+        .subtitle {
+            color: #666;
+            font-size: 14px;
+        }
+        .badge {
+            display: inline-block;
+            background: #FF6B6B;
+            color: white;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            margin-bottom: 15px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .hint {
+            font-size: 12px;
+            color: #999;
+            font-weight: normal;
+        }
+        input[type="number"], select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #FF6B6B;
+        }
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #FF6B6B 0%, #FF8E53 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+            margin-top: 10px;
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 30px;
+            padding: 25px;
+            border-radius: 10px;
+            background: #E8F5E9;
+            border: 2px solid #4CAF50;
+            display: none;
+            animation: slideIn 0.3s ease;
+            text-align: center;
+        }
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .delivery-time {
+            font-size: 48px;
+            font-weight: bold;
+            color: #4CAF50;
+            margin: 15px 0;
+        }
+        .result-label {
+            font-size: 18px;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .input-summary {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #C8E6C9;
+            font-size: 14px;
+            color: #666;
+        }
+        .error {
+            background: #FFEBEE;
+            border: 2px solid #F44336;
+            color: #C62828;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <span class="badge">AWS SageMaker Demo</span>
+            <div class="pizza-icon">🍕</div>
+            <h1>Pizza Delivery Predictor</h1>
+            <p class="subtitle">Predict accurate delivery times with Machine Learning</p>
+        </div>
+
+        <form id="pizzaForm">
+            <div class="form-group">
+                <label>
+                    Distance from Shop <span class="hint">(km)</span>
+                </label>
+                <input type="number" id="distance" step="0.1" min="0.1" max="20" value="2.5" required>
+            </div>
+
+            <div class="grid">
+                <div class="form-group">
+                    <label>Number of Pizzas</label>
+                    <input type="number" id="num_pizzas" min="1" max="10" value="2" required>
+                </div>
+
+                <div class="form-group">
+                    <label>
+                        Hour of Day <span class="hint">(0-23)</span>
+                    </label>
+                    <input type="number" id="hour" min="0" max="23" value="18" required>
+                </div>
+            </div>
+
+            <div class="grid">
+                <div class="form-group">
+                    <label>
+                        Traffic Level <span class="hint">(1-10)</span>
+                    </label>
+                    <input type="number" id="traffic" min="1" max="10" value="5" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Weather</label>
+                    <select id="weather" required>
+                        <option value="1">☀️ Sunny</option>
+                        <option value="2">🌧️ Rainy</option>
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" id="predictBtn">🚚 Predict Delivery Time</button>
+        </form>
+
+        <div id="result" class="result">
+            <div class="result-label">Estimated Delivery Time:</div>
+            <div class="delivery-time" id="deliveryTime">--</div>
+            <div style="font-size: 14px; color: #4CAF50; font-weight: 600;">Your pizza is on the way! 🎉</div>
+            <div class="input-summary" id="inputSummary"></div>
+        </div>
+
+        <div id="error" class="error"></div>
+    </div>
+
+    <script>
+        document.getElementById('pizzaForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const button = document.getElementById('predictBtn');
+            const resultDiv = document.getElementById('result');
+            const errorDiv = document.getElementById('error');
+
+            const data = {
+                distance: parseFloat(document.getElementById('distance').value),
+                num_pizzas: parseInt(document.getElementById('num_pizzas').value),
+                hour: parseInt(document.getElementById('hour').value),
+                traffic: parseInt(document.getElementById('traffic').value),
+                weather: parseInt(document.getElementById('weather').value)
+            };
+
+            errorDiv.style.display = 'none';
+            resultDiv.style.display = 'none';
+            button.disabled = true;
+            button.textContent = '🔄 Predicting...';
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.error) {
+                    throw new Error(result.error);
+                }
+
+                document.getElementById('deliveryTime').textContent = `${result.delivery_time} min`;
+                
+                const weatherText = result.inputs.weather === 'Sunny' ? '☀️ Sunny' : '🌧️ Rainy';
+                const hourText = result.inputs.hour < 12 ? `${result.inputs.hour} AM` : 
+                                 result.inputs.hour === 12 ? '12 PM' :
+                                 `${result.inputs.hour - 12} PM`;
+                
+                document.getElementById('inputSummary').innerHTML = `
+                    📍 Distance: ${result.inputs.distance} km<br>
+                    🍕 Pizzas: ${result.inputs.num_pizzas}<br>
+                    🕐 Time: ${hourText}<br>
+                    🚗 Traffic: ${result.inputs.traffic}/10<br>
+                    ${weatherText}
+                `;
+
+                resultDiv.style.display = 'block';
+
+            } catch (error) {
+                errorDiv.textContent = 'Error: ' + error.message;
+                errorDiv.style.display = 'block';
+            } finally {
+                button.disabled = false;
+                button.textContent = '🚚 Predict Delivery Time';
+            }
+        });
+    </script>
+</body>
+</html>
